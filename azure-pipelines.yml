@@ -36,24 +36,28 @@ stages:
       inputs:
         command: login
         containerRegistry: DockerGitHub
+        
     # 3. FIXED: Build Main Image using native Bash to force arguments parsing
     - bash: |
         export DOCKER_BUILDKIT=1
         docker build \
           --build-arg IMAGE_TAG="$(tagDate)-$(shortSha)" \
           --build-arg IMAGE_NAME="$(imageName)" \
-          -t $(imageName):latest \
-          -t $(imageName):$(tagDate)-$(shortSha) \
+          -t $(imageName):latest_seg \
           -f $(Build.SourcesDirectory)/Dockerfile .
-      displayName: 'Docker Build Main Image'     
+      displayName: 'Docker Build Main Image'
 
     # 4. Push Main Image tags
     - bash: |
         docker push $(imageName):latest_seg
-        docker push $(imageName):$(tagDate)-$(shortSha)
       displayName: 'Push Main Image'
 
-    # 5. FIXED: Build Dev Image using native Bash
+    # 5. Purge images
+    - script: |
+        docker system prune -af
+      displayName: 'Cleanup Docker space'   
+    
+    # 6. FIXED: Build Dev Image using native Bash
     - bash: |
         export DOCKER_BUILDKIT=1
         docker build \
@@ -64,27 +68,46 @@ stages:
           -f $(Build.SourcesDirectory)/dockerdev/Dockerfile .
       displayName: 'Docker Build Dev Image'
 
-    # 6. Push Dev Image tags
+    # 7. Push Dev Image tags
     - bash: |
         docker push $(devImageName):commercialoperator_seg_dev_latest
         docker push $(devImageName):commercialoperator_seg_dev_$(tagDate)-$(shortSha)
       displayName: 'Push Dev Image'
    
-    # 7. Purge images
+    # 8. Purge images
     - script: |
         docker system prune -af
       displayName: 'Cleanup Docker space'   
 
-    # 8. Scan image
+    # 9. Build Prod Image using native 
+    - bash: |
+        export DOCKER_BUILDKIT=1
+        docker build \
+          --build-arg IMAGE_TAG="$(tagDate)-$(shortSha)" \
+          --build-arg IMAGE_NAME="$(imageName)" \
+          -t $(imageName):$(tagDate)-$(shortSha) \
+          -f $(Build.SourcesDirectory)/dockerprod/Dockerfile .
+      displayName: 'Docker Prod Image'   
+
+    # 10. Push Main Image tags
+    - bash: |        
+        docker push $(imageName):$(tagDate)-$(shortSha)
+      displayName: 'Push Main Image'
+    
+    # 11. Purge images
+    - script: |
+        docker system prune -af
+      displayName: 'Cleanup Docker space'   
+
+    
+    # 11. Scan image
     - bash: |
         mkdir -p "$(Build.ArtifactStagingDirectory)"
         chmod 777 "$(Build.ArtifactStagingDirectory)"
         docker run --pull always --rm -e DOCKER_IMAGE="$(imageName):$(tagDate)-$(shortSha)" -v "$(Build.ArtifactStagingDirectory):/artifacts" ghcr.io/dbca-wa/docker-apps-dev:security_scan_tools_base_latest  bash -c '
             /app/scan_image.sh
-    
-            cp /tmp/scans/vulnerabilities.csv /artifacts/
-            cp /tmp/scans/vulnerabilities.xlsx /artifacts/
-            cp /tmp/scans/sbom.json /artifacts/
+  
+            cp /tmp/scans/* /artifacts/
             
         '
       displayName: Run security scan

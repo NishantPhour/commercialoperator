@@ -1,5 +1,5 @@
 # Prepare the base environment.
-FROM ghcr.io/dbca-wa/commercialoperator:latest as builder_base_commercialoperatordev
+FROM ghcr.io/dbca-wa/commercialoperator:latest_seg as builder_base_commercialoperatordev
 USER root
 RUN apt-get update
 # RUN apt-get install --no-install-recommends -y npm patch
@@ -21,12 +21,12 @@ RUN chown container.container /home/container
 RUN cp /root/.bashrc /home/container
 RUN cp /root/.profile /home/container
 
-RUN curl -fsSL https://code-server.dev/install.sh | sh
+# RUN curl -fsSL https://code-server.dev/install.sh | sh
 # Create workspace
-RUN mkdir -p /workspace
+#RUN mkdir -p /workspace
 
-COPY dockerdev/startup.sh /startup.sh
-RUN chmod 755 /startup.sh
+#COPY dockerdev/startup.sh /startup.sh
+#RUN chmod 755 /startup.sh
 EXPOSE 8080
 HEALTHCHECK --interval=1m --timeout=5s --start-period=10s --retries=3 CMD ["wget", "-q", "-O", "-", "http://localhost:8080/"]
 CMD ["/startup.sh"]
